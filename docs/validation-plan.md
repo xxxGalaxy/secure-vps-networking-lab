@@ -18,3 +18,7 @@ All activities are restricted to infrastructure owned or explicitly administered
 | Historical source security review | Static review | Findings and proposed mitigations documented; no remediation or exploit testing claimed |
 
 Record date, environment, expected behavior, observed result, and limitations for each completed test. Do not label an inventory as a penetration test or infer results from configuration alone.
+
+## Completed baseline checks
+
+See [baseline audit](baseline-audit.md) for ST-001 through ST-005. External reachability, WireGuard traffic, and remediation/regression checks remain pending.
