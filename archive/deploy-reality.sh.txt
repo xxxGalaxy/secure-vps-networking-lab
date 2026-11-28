@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+# ============================================================
+#  deploy-reality.sh
+#  一键部署 VLESS-Vision-Reality（Debian 12 / Ubuntu 22.04+）
+#
+#  用法：
+#    ./deploy-reality.sh                        # 全新部署，自动生成新密钥
+#    ./deploy-reality.sh -k <私钥> -u <UUID> -s <shortId>
+#                                               # 沿用旧凭据，客户端不用改
+#    ./deploy-reality.sh -d example.com -p 443  # 指定伪装域名和端口
+# ============================================================
+
+set -euo pipefail
+
+DEST_DOMAIN=""
+PORT=443
+PRIVATE_KEY=""
+UUID=""
+SHORT_ID=""
+
+while getopts "d:p:k:u:s:h" opt; do
+  case $opt in
+    d) DEST_DOMAIN="$OPTARG" ;;
+    p) PORT="$OPTARG" ;;
+    k) PRIVATE_KEY="$OPTARG" ;;
+    u) UUID="$OPTARG" ;;
+    s) SHORT_ID="$OPTARG" ;;
+    h) sed -n '2,14p' "$0"; exit 0 ;;
+    *) echo "未知参数，用 -h 查看用法"; exit 1 ;;
+  esac
+done
+
+[[ $EUID -eq 0 ]] || { echo "请用 root 运行"; exit 1; }
+
+log() { echo -e "\n\033[1;36m==> $*\033[0m"; }
+
+# ---------- 1. 基础环境 ----------
+log "更新系统并安装依赖"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -qq
+apt-get install -y -qq curl socat dnsutils openssl systemd-timesyncd ufw >/dev/null
+
+log "启用时间同步（Reality 对时钟偏差敏感）"
+systemctl enable --now systemd-timesyncd >/dev/null 2>&1 || true
+timedatectl set-ntp true >/dev/null 2>&1 || true
+timedatectl status | grep -E "synchronized|NTP service" || true
+
+log "加固 SSH（禁用密码登录）"
+sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config
+systemctl restart ssh 2>/dev/null || systemctl restart sshd
+
+# ---------- 2. 防火墙（这一步漏掉会导致 SYN 被静默丢弃）----------
+log "配置 ufw：放行 22 与 ${PORT}"
+ufw allow 22/tcp   >/dev/null
+ufw allow "${PORT}"/tcp >/dev/null
+ufw --force enable >/dev/null
+ufw status verbose | head -12
+
+# ---------- 3. 安装 Xray ----------
+log "安装 Xray"
+bash -c "$(curl -fsSL https://github.com/XTLS/Xray-install/raw/main/install-release.sh)" @ install >/dev/null ||true
+xray version | head -1
+
+# ---------- 4. 选择并验证伪装域名 ----------
+verify_dest() {
+  local d="$1"
+  local code temp proto
+  code=$(timeout 8 curl -sI --tlsv1.3 --tls-max 1.3 --http2 "https://$d" 2>/dev/null | head -1 | awk '{print $2}')
+  read -r proto temp < <(timeout 8 openssl s_client -connect "$d:443" -tls1_3 </dev/null 2>&1 \
+        | awk '/Protocol *:/{p=$3} /Server Temp Key/{t=$4} END{print p, t}')
+  [[ "$code" == "200" && "$proto" == "TLSv1.3" && "$temp" == "X25519" ]]
+}
+
+CANDIDATES=("one-piece.com" "s0.awsstatic.com" "www.lovelive-anime.jp" "cdn.jsdelivr.net")
+
+if [[ -n "$DEST_DOMAIN" ]]; then
+  log "验证指定的伪装域名：$DEST_DOMAIN"
+  verify_dest "$DEST_DOMAIN" || { echo "该域名不满足 TLS1.3 + X25519 + HTTP/2 200，换一个"; exit 1; }
+else
+  log "自动挑选伪装域名"
+  for d in "${CANDIDATES[@]}"; do
+    printf "  测试 %-28s ... " "$d"
+    if verify_dest "$d"; then echo "OK"; DEST_DOMAIN="$d"; break; else echo "跳过"; fi
+  done
+  [[ -n "$DEST_DOMAIN" ]] || { echo "候选域名全部不合格，用 -d 手动指定"; exit 1; }
+fi
+echo "  采用：$DEST_DOMAIN"
+
+# ---------- 5. 生成凭据 ----------
+log "准备凭据"
+if [[ -z "$PRIVATE_KEY" ]]; then
+  # 避开以 - 开头的私钥，命令行处理时会被当成参数
+  while :; do
+    KEYOUT=$(xray x25519)
+    PRIVATE_KEY=$(echo "$KEYOUT" | awk -F': *' '/PrivateKey|Private key/{print $2}')
+    [[ "$PRIVATE_KEY" != -* ]] && break
+  done
+  PUBLIC_KEY=$(echo "$KEYOUT" | awk -F': *' '/Password|Public key|PublicKey/{print $2}' | head -1)
+  echo "  已生成新密钥对"
+else
+  PUBLIC_KEY=$(xray x25519 -i "$PRIVATE_KEY" | awk -F': *' '/Password|Public key|PublicKey/{print $2}' | head -1)
+  echo "  沿用传入的私钥"
+fi
+
+[[ -n "$UUID" ]]     || UUID=$(xray uuid)
+[[ -n "$SHORT_ID" ]] || SHORT_ID=$(openssl rand -hex 8)
+
+# ---------- 6. 写配置 ----------
+log "写入配置"
+mkdir -p /usr/local/etc/xray
+cat > /usr/local/etc/xray/config.json <<EOF
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [
+    {
+      "listen": "0.0.0.0",
+      "port": ${PORT},
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          { "id": "${UUID}", "flow": "xtls-rprx-vision" }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "reality",
+        "realitySettings": {
+          "show": false,
+          "dest": "${DEST_DOMAIN}:443",
+          "xver": 0,
+          "serverNames": ["${DEST_DOMAIN}"],
+          "privateKey": "${PRIVATE_KEY}",
+          "shortIds": ["", "${SHORT_ID}"]
+        }
+      },
+      "sniffing": {
+        "enabled": true,
+        "destOverride": ["http", "tls", "quic"]
+      }
+    }
+  ],
+  "outbounds": [
+    { "protocol": "freedom", "tag": "direct" }
+  ]
+}
+EOF
+
+xray -test -config /usr/local/etc/xray/config.json >/dev/null \
+  || { echo "配置校验失败"; exit 1; }
+echo "  Configuration OK"
+
+# ---------- 7. 启动并自检 ----------
+log "启动服务"
+systemctl enable xray >/dev/null 2>&1
+systemctl restart xray
+sleep 2
+
+systemctl is-active --quiet xray || { journalctl -u xray -n 20 --no-pager; exit 1; }
+ss -tlnp | grep -q ":${PORT}" || { echo "端口未监听"; exit 1; }
+echo "  xray 运行中，${PORT} 已监听"
+
+echo -n "  回落自检: "
+curl -sI --max-time 10 --resolve "${DEST_DOMAIN}:${PORT}:127.0.0.1" \
+     "https://${DEST_DOMAIN}:${PORT}" | head -1 || echo "回落异常，检查 dest"
+
+# ---------- 8. 输出客户端配置 ----------
+IP=$(curl -s4 --max-time 8 ifconfig.me || hostname -I | awk '{print $1}')
+
+cat <<EOF
+
+============================================================
+  部署完成
+============================================================
+
+  服务器      ${IP}:${PORT}
+  伪装域名    ${DEST_DOMAIN}
+  UUID        ${UUID}
+  PublicKey   ${PUBLIC_KEY}
+  ShortId     ${SHORT_ID}
+
+  私钥已写入配置文件，请自行备份（不要外传）：
+  grep privateKey /usr/local/etc/xray/config.json
+
+------------------------------------------------------------
+  分享链接（Shadowrocket / Loon 直接导入）
+------------------------------------------------------------
+vless://${UUID}@${IP}:${PORT}?encryption=none&flow=xtls-rprx-vision&security=reality&sni=${DEST_DOMAIN}&fp=chrome&pbk=${PUBLIC_KEY}&sid=${SHORT_ID}&type=tcp#reality-${IP}
+
+------------------------------------------------------------
+  mihomo / OpenClash 节点
+------------------------------------------------------------
+  - name: "reality-${IP}"
+    type: vless
+    server: ${IP}
+    port: ${PORT}
+    uuid: ${UUID}
+    network: tcp
+    udp: true
+    tls: true
+    flow: xtls-rprx-vision
+    servername: ${DEST_DOMAIN}
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: "${PUBLIC_KEY}"
+      short-id: "${SHORT_ID}"
+
+------------------------------------------------------------
+  下次重建时沿用同一套凭据（客户端无需改动）：
+  ./deploy-reality.sh -k '<私钥>' -u '${UUID}' -s '${SHORT_ID}'
+============================================================
+EOF
