@@ -27,3 +27,7 @@
 These are review questions, not proven vulnerabilities. Do not alter firewall, SSH or running services without owner approval and an independent recovery path.
 
 See [historical source review](deployment-source-review.md) for additional code-level findings. None of the proposed changes have been applied to the VPS.
+
+## Baseline audit update
+
+The owner completed five local read-only checks on 2026-11-28. See [baseline audit](baseline-audit.md) for the evidence, configuration-level results and remaining review questions. Current generated Xray configuration and panel database have mode 0600. No remediation or external validation is claimed.
