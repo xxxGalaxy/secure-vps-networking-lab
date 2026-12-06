@@ -1,0 +1,14 @@
+✔ configuration and location privacy at OFF (101.89768ms)
+✔ configuration and location privacy at ERROR (90.598223ms)
+✔ configuration and location privacy at WARN (88.972619ms)
+✔ configuration and location privacy at INFO (85.070389ms)
+✔ configuration and location privacy at DEBUG (89.972291ms)
+✔ configuration and location privacy at ALL (100.070448ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 638.675635

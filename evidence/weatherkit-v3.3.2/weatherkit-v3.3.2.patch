@@ -1,0 +1,243 @@
+diff --git a/src/class/QWeather.mjs b/src/class/QWeather.mjs
+index b086d42..1af3314 100644
+--- a/src/class/QWeather.mjs
++++ b/src/class/QWeather.mjs
+@@ -333,7 +333,7 @@ export default class QWeather {
+         };
+         if (normalizedHeaders["user-agent"]) sourceHeaders["User-Agent"] = normalizedHeaders["user-agent"];
+ 
+-        Console.info("☑️ QWeather.FetchWeatherAlertPage", `url: ${sourceUrl}`, `language: ${language}`);
++        Console.info("☑️ QWeather.FetchWeatherAlertPage", `language: ${language}`);
+         const sourceResponse = await fetch({
+             url: sourceUrl.toString(),
+             headers: sourceHeaders,
+@@ -392,7 +392,6 @@ export default class QWeather {
+         } catch (error) {
+             Console.error(`GeoAPI: ${error}`);
+         } finally {
+-            Console.debug(`metadata: ${JSON.stringify(metadata, null, 2)}`);
+             Console.info("✅ GeoAPI");
+         }
+         return metadata;
+@@ -1247,7 +1246,7 @@ export default class QWeather {
+     }
+ 
+     async YesterdayAirQuality(locationInfo) {
+-        Console.info("☑️ YesterdayAirQuality", `locationInfo ${JSON.stringify(locationInfo)}`);
++        Console.info("☑️ YesterdayAirQuality");
+         const failedAirQuality = {
+             metadata: this.#Metadata(undefined, undefined, true),
+             categoryIndex: -1,
+diff --git a/src/class/WAQI.mjs b/src/class/WAQI.mjs
+index 9eed034..1277f69 100644
+--- a/src/class/WAQI.mjs
++++ b/src/class/WAQI.mjs
+@@ -162,14 +162,13 @@ export default class WAQI {
+         } catch (error) {
+             Console.error(`Token: ${error}`);
+         } finally {
+-            //Console.debug(`token: ${token}`);
+             Console.info("✅ Token");
+         }
+         return token;
+     }
+ 
+     async AQI(stationId = Number(), token = this.token) {
+-        Console.info("☑️ AQI", `stationId: ${stationId}`, `token: ${token}`);
++        Console.info("☑️ AQI", `stationId: ${stationId}`);
+         const request = {
+             url: `https://api.waqi.info/api/feed/@${stationId}/aqi.json`,
+             headers: this.headers,
+diff --git a/src/function/parseWeatherKitURL.mjs b/src/function/parseWeatherKitURL.mjs
+index 22c68db..cae6d99 100644
+--- a/src/function/parseWeatherKitURL.mjs
++++ b/src/function/parseWeatherKitURL.mjs
+@@ -53,6 +53,6 @@ export default function parseWeatherKitURL(url = new URL($request.url)) {
+             break;
+         }
+     }
+-    Console.info("✅ parseWeatherKitURL", `🟧version: ${result.version} 🟧language: ${result.language} 🟧country: ${result.country}`, `🟧latitude: ${result.latitude} 🟧longitude: ${result.longitude}`);
++    Console.info("✅ parseWeatherKitURL", `🟧version: ${result.version} 🟧language: ${result.language} 🟧country: ${result.country}`);
+     return result;
+ }
+diff --git a/src/function/setENV.mjs b/src/function/setENV.mjs
+index e4bfc83..96713ff 100644
+--- a/src/function/setENV.mjs
++++ b/src/function/setENV.mjs
+@@ -13,7 +13,6 @@ export default function setENV(name, platforms, database) {
+     Console.info("☑️ Set Environment Variables");
+     const { Settings, Caches, Configs } = getStorage(name, platforms, database);
+     /***************** Settings *****************/
+-    Console.info(`typeof Settings: ${typeof Settings}`, `Settings: ${JSON.stringify(Settings, null, 2)}`);
+     string2array("DataSets");
+     string2array("Weather.Replace");
+     string2array("AirQuality.Current.Index.Replace");
+diff --git a/src/process/Request.dev.mjs b/src/process/Request.dev.mjs
+index 1baa5cd..a9cc03f 100644
+--- a/src/process/Request.dev.mjs
++++ b/src/process/Request.dev.mjs
+@@ -12,7 +12,6 @@ export async function Request($request) {
+     let $response = undefined;
+     // 解构URL
+     const url = new URL($request.url);
+-    Console.info(`url: ${url.toJSON()}`);
+     const parameters = parseWeatherKitURL(url);
+     // 解析格式
+     const FORMAT = ($request.headers?.["Content-Type"] ?? $request.headers?.["content-type"])?.split(";")?.[0];
+@@ -164,7 +163,6 @@ export async function Request($request) {
+             break;
+     }
+     $request.url = url.toString();
+-    Console.debug(`$request.url: ${$request.url}`);
+     return { $request, $response };
+ }
+ 
+@@ -181,7 +179,7 @@ async function GetWeatherAlerts(identifier, parameters, Settings, headers) {
+     try {
+         switch (true) {
+             case /^[^&#]*-[0-9]{9}$/.test(identifier): {
+-                Console.info("☑️ QWeather.FetchWeatherAlertPage", `ids: ${identifier}`);
++                Console.info("☑️ QWeather.FetchWeatherAlertPage");
+                 const source = await QWeather.FetchWeatherAlertPage(identifier, parameters.language, headers);
+                 body = WeatherAlerts.Build(source, {
+                     attributionUrl: QWeather.BuildWeatherAlertPageURL(identifier, parameters.language, false),
+@@ -194,4 +192,4 @@ async function GetWeatherAlerts(identifier, parameters, Settings, headers) {
+             case /^-?[0-9]+(?:\.[0-9]+)?,-?[0-9]+(?:\.[0-9]+)?$/.test(identifier): {
+                 switch (Settings?.WeatherAlerts?.Provider) {
+                     case "ColorfulClouds": {
+-                        Console.info("☑️ ColorfulClouds.WeatherAlert", `ids: ${identifier}`);
++                        Console.info("☑️ ColorfulClouds.WeatherAlert");
+diff --git a/src/process/Request.mjs b/src/process/Request.mjs
+index aa4f032..2e28e54 100644
+--- a/src/process/Request.mjs
++++ b/src/process/Request.mjs
+@@ -12,7 +12,6 @@ export async function Request($request) {
+     let $response = undefined;
+     // 解构URL
+     const url = new URL($request.url);
+-    Console.info(`url: ${url.toJSON()}`);
+     const parameters = parseWeatherKitURL(url);
+     // 解析格式
+     const FORMAT = ($request.headers?.["Content-Type"] ?? $request.headers?.["content-type"])?.split(";")?.[0];
+@@ -138,7 +137,6 @@ export async function Request($request) {
+             break;
+     }
+     $request.url = url.toString();
+-    Console.debug(`$request.url: ${$request.url}`);
+     return { $request, $response };
+ }
+ 
+@@ -155,7 +153,7 @@ async function GetWeatherAlerts(identifier, parameters, Settings, headers) {
+     try {
+         switch (true) {
+             case /^[^&#]*-[0-9]{9}$/.test(identifier): {
+-                Console.info("☑️ QWeather.FetchWeatherAlertPage", `ids: ${identifier}`);
++                Console.info("☑️ QWeather.FetchWeatherAlertPage");
+                 const source = await QWeather.FetchWeatherAlertPage(identifier, parameters.language, headers);
+                 body = WeatherAlerts.Build(source, {
+                     attributionUrl: QWeather.BuildWeatherAlertPageURL(identifier, parameters.language, false),
+@@ -168,4 +166,4 @@ async function GetWeatherAlerts(identifier, parameters, Settings, headers) {
+             case /^-?[0-9]+(?:\.[0-9]+)?,-?[0-9]+(?:\.[0-9]+)?$/.test(identifier): {
+                 switch (Settings?.WeatherAlerts?.Provider) {
+                     case "ColorfulClouds": {
+-                        Console.info("☑️ ColorfulClouds.WeatherAlert", `ids: ${identifier}`);
++                        Console.info("☑️ ColorfulClouds.WeatherAlert");
+diff --git a/src/process/Response.dev.mjs b/src/process/Response.dev.mjs
+index 2eb9515..cc2b8f1 100644
+--- a/src/process/Response.dev.mjs
++++ b/src/process/Response.dev.mjs
+@@ -17,10 +17,6 @@ import setENV from "../function/setENV.mjs";
+ export async function Response($request, $response) {
+     // 解构URL
+     const url = new URL($request.url);
+-    Console.info(`url: ${url.toJSON()}`);
+-    // 获取连接参数
+-    const PATHs = url.pathname.split("/").filter(Boolean);
+-    Console.info(`PATHs: ${PATHs}`);
+     // 解析格式
+     const FORMAT = ($response.headers?.["Content-Type"] ?? $response.headers?.["content-type"])?.split(";")?.[0];
+     Console.info(`FORMAT: ${FORMAT}`);
+@@ -174,7 +170,6 @@ export async function Response($request, $response) {
+                                                 break;
+                                             }
+                                             case "locationInfo": {
+-                                                Console.debug(`body.locationInfo: ${JSON.stringify(body?.locationInfo, null, 2)}`);
+                                                 break;
+                                             }
+                                             default:
+diff --git a/src/process/Response.mjs b/src/process/Response.mjs
+index 941e2a1..81168b9 100644
+--- a/src/process/Response.mjs
++++ b/src/process/Response.mjs
+@@ -16,10 +16,6 @@ import setENV from "../function/setENV.mjs";
+ export async function Response($request, $response) {
+     // 解构URL
+     const url = new URL($request.url);
+-    Console.info(`url: ${url.toJSON()}`);
+-    // 获取连接参数
+-    const PATHs = url.pathname.split("/").filter(Boolean);
+-    Console.info(`PATHs: ${PATHs}`);
+     // 解析格式
+     const FORMAT = ($response.headers?.["Content-Type"] ?? $response.headers?.["content-type"])?.split(";")?.[0];
+     Console.info(`FORMAT: ${FORMAT}`);
+diff --git a/tests/logPrivacy.test.mjs b/tests/logPrivacy.test.mjs
+new file mode 100644
+index 0000000..d0b5c3d
+--- /dev/null
++++ b/tests/logPrivacy.test.mjs
+@@ -0,0 +1,55 @@
++import assert from "node:assert/strict";
++import { execFileSync } from "node:child_process";
++import { fileURLToPath } from "node:url";
++import test from "node:test";
++
++const levels = ["OFF", "ERROR", "WARN", "INFO", "DEBUG", "ALL"];
++const childLevel = process.argv[2];
++
++async function checkSettingsAndLocation(level) {
++    const token = "test-provider-credential-only";
++    const latitude = "0.01234";
++    const longitude = "0.05678";
++    const output = [];
++    const originalLog = console.log;
++    globalThis.$loon = {};
++    globalThis.$persistentStore = { read: () => null };
++    globalThis.$argument = { LogLevel: level, Storage: "Argument", "API.QWeather.Token": token };
++    console.log = (...args) => output.push(args.join(" "));
++    try {
++        // Capture module initialization as well as normal configuration loading.
++        const { default: setENV } = await import("../src/function/setENV.mjs");
++        const { default: database } = await import("../src/function/database.mjs");
++        const { default: parse } = await import("../src/function/parseWeatherKitURL.mjs");
++        const { Console } = await import("@nsnanocat/util");
++        const { Settings } = setENV("iRingo", "WeatherKit", database);
++        assert.equal(Settings.API.QWeather.Token, token);
++        assert.equal(Console.logLevel, level);
++        for (const path of [
++            "/api/v2/weather/en-US/" + latitude + "/" + longitude,
++            "/api/v1/weatherAlerts?ids=" + latitude + "," + longitude,
++        ]) {
++            const result = parse(new URL(path, "https://example.invalid"));
++            assert.equal(result.latitude, latitude);
++            assert.equal(result.longitude, longitude);
++        }
++        const logs = output.join("\n");
++        for (const value of [token, latitude, longitude]) {
++            assert.equal(logs.includes(value), false, "sensitive value in log");
++        }
++        if (["INFO", "DEBUG", "ALL"].includes(level)) assert.match(logs, /parseWeatherKitURL/);
++        if (["DEBUG", "ALL"].includes(level)) assert.match(logs, /getStorage/);
++    } finally {
++        console.log = originalLog;
++    }
++}
++
++if (levels.includes(childLevel)) {
++    await checkSettingsAndLocation(childLevel);
++} else {
++    for (const level of levels) {
++        test("configuration and location privacy at " + level, () => {
++            execFileSync(process.execPath, [fileURLToPath(import.meta.url), level], {stdio: "pipe"});
++        });
++    }
++}

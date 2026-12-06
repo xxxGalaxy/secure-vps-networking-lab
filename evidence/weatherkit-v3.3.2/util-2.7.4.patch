@@ -1,0 +1,61 @@
+diff --git a/getStorage.mjs b/getStorage.mjs
+index 2b1c921..a6e1d30 100644
+--- a/getStorage.mjs
++++ b/getStorage.mjs
+@@ -46,13 +46,13 @@ export default function getStorage(key, names, database) {
+ 	names = [names].flat(Number.POSITIVE_INFINITY);
+ 	/***************** Default *****************/
+ 	const Root = { Settings: database?.Default?.Settings || {}, Configs: database?.Default?.Configs || {}, Caches: {} };
+-	Console.debug("Default", `Root.Settings类型: ${typeof Root.Settings}`, `Root.Settings: ${JSON.stringify(Root.Settings)}`);
++	Console.debug("Default");
+ 	/***************** PersistentStore *****************/
+ 	// 包装为局部变量，用完释放内存
+ 	// BoxJs 的清空操作返回假值空字符串, 逻辑或操作符会在左侧操作数为假值时返回右侧操作数。
+ 	const PersistentStore = Storage.getItem(key, {});
+ 	if (PersistentStore) {
+-		Console.debug("☑️ PersistentStore", `PersistentStore类型: ${typeof PersistentStore}`, `PersistentStore内容: ${JSON.stringify(PersistentStore || {})}`);
++		Console.debug("☑️ PersistentStore");
+ 		names.forEach(name => {
+ 			if (typeof PersistentStore?.[name]?.Settings === "string") {
+ 				PersistentStore[name].Settings = JSON.parse(PersistentStore[name].Settings || "{}");
+@@ -62,7 +62,7 @@ export default function getStorage(key, names, database) {
+ 			}
+ 		});
+ 		if (PersistentStore.LogLevel) Console.logLevel = PersistentStore.LogLevel;
+-		Console.debug("✅ PersistentStore", `Root.Settings类型: ${typeof Root.Settings}`, `Root.Settings: ${JSON.stringify(Root.Settings)}`);
++		Console.debug("✅ PersistentStore");
+ 	}
+ 	/***************** Merge *****************/
+ 	names.forEach(name => {
+@@ -102,10 +102,9 @@ export default function getStorage(key, names, database) {
+ 			break;
+ 	}
+ 	if (Root.Settings.LogLevel) Console.logLevel = Root.Settings.LogLevel;
+-	Console.debug("✅ Merge", `Root.Settings类型: ${typeof Root.Settings}`, `Root.Settings: ${JSON.stringify(Root.Settings)}`);
++	Console.debug("✅ Merge");
+ 	/***************** traverseObject *****************/
+ 	traverseObject(Root.Settings, (key, value) => {
+-		Console.debug("☑️ traverseObject", `${key}: ${typeof value}`, `${key}: ${JSON.stringify(value)}`);
+ 		switch (typeof value) {
+ 			case "string":
+ 				switch (value) {
+@@ -123,7 +122,7 @@ export default function getStorage(key, names, database) {
+ 		}
+ 		return value;
+ 	});
+-	Console.debug("✅ traverseObject", `Root.Settings类型: ${typeof Root.Settings}`, `Root.Settings: ${JSON.stringify(Root.Settings)}`);
++	Console.debug("✅ traverseObject");
+ 	Console.debug("✅ getStorage");
+ 	return Root;
+ }
+diff --git a/lib/argument.mjs b/lib/argument.mjs
+index 3c336fa..a500b9a 100644
+--- a/lib/argument.mjs
++++ b/lib/argument.mjs
+@@ -30,5 +30,5 @@ import { qs } from "../polyfill/qs.mjs";
+ 	Console.debug("☑️ $argument");
+ 	globalThis.$argument = qs.parse(globalThis.$argument);
+ 	if (globalThis.$argument.LogLevel) Console.logLevel = globalThis.$argument.LogLevel;
+-	Console.debug("✅ $argument", `$argument: ${JSON.stringify(globalThis.$argument)}`);
++	Console.debug("✅ $argument");
+ })();

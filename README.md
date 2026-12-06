@@ -4,9 +4,13 @@
 
 This repository documents a defensive security review of a Debian 12 VPS that I own and administer. It covers encrypted network transport, host access control, service isolation and security logging. Every finding states what was observed and what remains unverified.
 
-> **Scope:** Only infrastructure I own and administer is in scope. There was no third-party testing, exploit development, vulnerability disclosure or CVE work. Nothing in this repository is a penetration test result.
+> **VPS audit scope:** Only infrastructure I own and administer is in scope. There was no third-party testing, exploit development, vulnerability disclosure or CVE work. The VPS audit covers configuration and local observations.
 
 ---
+
+## Additional defensive research
+
+[WeatherKit v3.3.2 logging privacy review](evidence/weatherkit-v3.3.2/README.md) examines an open-source Loon plugin in an offline environment. The record includes pinned release assets, proposed changes to the plugin and its logging dependency, and test output.
 
 ## Why this exists
 
@@ -80,7 +84,7 @@ The full plan is in [docs/validation-plan.md](docs/validation-plan.md).
 
 ## Methodology and evidence handling
 
-- I ran every check on my own host as a local, read-only command. No service was restarted and no configuration was changed.
+- For the VPS audit, I ran every check on my own host as a local, read-only command. No service was restarted and no configuration was changed.
 - [evidence/observations.md](evidence/observations.md) is a sanitized summary of terminal output. It is not an attested audit log.
 - Hostnames, IP addresses, custom port numbers, keys, client identifiers, container IDs and raw logs are never published. See [SECURITY.md](SECURITY.md) and [.gitignore](.gitignore).
 - Configuration-level results are kept separate from test results. An inventory is never presented as a test.
